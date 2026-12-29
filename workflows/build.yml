@@ -1,0 +1,70 @@
+# Easy Doc: ambil sumber wordcraft-android (versi yang dikunci), ganti merek, lalu bangun APK.
+# Jalan otomatis tiap ada commit, atau manual: Actions > Build Easy Doc > Run workflow.
+name: Build Easy Doc
+
+on:
+  push:
+  workflow_dispatch:
+
+env:
+  UPSTREAM: https://github.com/bearcraft-studios/wordcraft-android.git
+  UPSTREAM_COMMIT: b2b7cf913c6f61604062e2db30962f32ec921b11
+  VERSION: 0.1.0-beta
+  VERSION_CODE: '10001'
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Ambil sumber wordcraft-android
+        run: |
+          git init src && cd src
+          git remote add origin "$UPSTREAM"
+          git fetch --depth 1 origin "$UPSTREAM_COMMIT"
+          git checkout --quiet FETCH_HEAD
+          git log -1 --format='Sumber: %h %ci %s'
+
+      - name: Ganti merek jadi Easy Doc
+        run: python3 rebrand/apply.py src
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Pasang Rust (versi dari rust-toolchain.toml)
+        working-directory: src
+        run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src
+          key: easydoc-arm64
+
+      - name: Pasang cargo-ndk dan Android NDK
+        run: |
+          cargo install cargo-ndk --version 4.1.2 --locked
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;29.0.14206865" >/dev/null
+
+      - name: Bangun APK (64-bit ARM saja, untuk Honor Pad 9 dan HP masa kini)
+        working-directory: src/apps/wordcraft-android/android
+        env:
+          WORDCRAFT_KEYSTORE: ${{ github.workspace }}/keystore/easydoc.p12
+          WORDCRAFT_KEYSTORE_PASSWORD: easydoc
+          WORDCRAFT_KEY_ALIAS: easydoc
+          WORDCRAFT_KEY_PASSWORD: easydoc
+        run: |
+          ./gradlew assembleRelease -Pwordcraft.abis=arm64-v8a "-Pwordcraft.version=$VERSION" "-Pwordcraft.versionCode=$VERSION_CODE" --no-daemon
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/dist/EasyDoc-$VERSION.apk"
+          ls -la "$GITHUB_WORKSPACE/dist"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EasyDoc-${{ env.VERSION }}
+          path: dist/*.apk
