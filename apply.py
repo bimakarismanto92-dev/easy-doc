@@ -176,7 +176,7 @@ one(ed, 'import androidx.compose.foundation.layout.fillMaxSize\n',
     'import androidx.compose.foundation.layout.fillMaxHeight\nimport androidx.compose.foundation.layout.fillMaxSize\n')
 
 # versi: ditulis ke GITHUB_ENV supaya file workflow tidak perlu diubah
-VERSI, KODE = '0.3.0-beta', '10003'
+VERSI, KODE = '0.3.0-beta', '30001'
 if os.environ.get('GITHUB_ENV'):
     with open(os.environ['GITHUB_ENV'], 'a') as f:
         f.write(f'VERSION={VERSI}\nVERSION_CODE={KODE}\n')
