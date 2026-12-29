@@ -1,5 +1,6 @@
 package io.github.artcraftandroid.wordcraft.ui.easy
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -44,6 +45,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -51,6 +56,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -67,6 +74,7 @@ import io.github.artcraftandroid.wordcraft.core.DocumentInfo
 import io.github.artcraftandroid.wordcraft.ui.AppViewModel
 import io.github.artcraftandroid.wordcraft.ui.LucideIcons
 import io.github.artcraftandroid.wordcraft.ui.WordColors
+import io.github.artcraftandroid.wordcraft.ui.editor.DocumentViewport
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -429,7 +437,7 @@ private fun TemplateCard(blank: Boolean, height: Dp) {
 
 /** Bar atas, tab pita, dan baris tombol. */
 @Composable
-fun EasyRibbon(vm: AppViewModel, info: DocumentInfo, title: String, compact: Boolean, navOn: Boolean, onNav: () -> Unit) {
+fun EasyRibbon(vm: AppViewModel, info: DocumentInfo, title: String, compact: Boolean, navOn: Boolean, onNav: () -> Unit, rulerOn: Boolean, onRuler: () -> Unit) {
     var tab by remember { mutableStateOf("Beranda") }
     val f = vm.format
     val inTable = f?.inTable == true
@@ -528,6 +536,7 @@ fun EasyRibbon(vm: AppViewModel, info: DocumentInfo, title: String, compact: Boo
                     }
                     Divider1()
                     Tool("Panel judul", LucideIcons.ListTree, on = navOn, onClick = onNav)
+                    Tool("Penggaris", null, on = rulerOn, onClick = onRuler)
                     Divider1()
                     Tool("Perbesar", LucideIcons.ZoomIn) { vm.zoom("in") }
                     Tool("Perkecil", LucideIcons.ZoomOut) { vm.zoom("out") }
@@ -679,6 +688,54 @@ fun EasyStatus(vm: AppViewModel, info: DocumentInfo, pageOf: () -> Int, zoomOf: 
                 Text("$zoomPercent%", color = muted, fontSize = 12.sp)
                 IconBtn(LucideIcons.Plus, "Perbesar") { vm.zoom("in") }
             }
+        }
+    }
+}
+
+/* ---------- Penggaris ---------- */
+
+/** Skala sentimeter di atas kertas; nol di margin kiri, daerah margin diarsir. */
+@Composable
+fun EasyRuler(vm: AppViewModel, viewport: DocumentViewport, startInset: Dp) {
+    val setup = vm.pageSetup ?: return
+    val measurer = rememberTextMeasurer()
+    val paper = WordColors.Surface
+    val ink = WordColors.OnSurface
+    val shade = ink.copy(alpha = 0.14f)
+    val style = TextStyle(color = ink.copy(alpha = 0.7f), fontSize = 9.sp)
+    Canvas(Modifier.fillMaxWidth().height(24.dp).background(paper).clipToBounds()) {
+        val s = viewport.scale
+        if (s <= 0f) return@Canvas
+        val inset = startInset.toPx()
+        val page = viewport.pageRect(viewport.visiblePages().firstOrNull() ?: 0)
+        if (page.width <= 0f) return@Canvas
+        val left = inset + page.left
+        val right = left + page.width
+        val zero = left + setup.marginLeft * s
+        val textEnd = right - setup.marginRight * s
+        val top = 3.dp.toPx()
+        val h = size.height - 2 * top
+        val quarter = 72f / 2.54f / 4f * s
+        clipRect(left = inset) {
+            drawRect(shade, Offset(left, top), Size((zero - left).coerceAtLeast(0f), h))
+            drawRect(shade, Offset(textEnd, top), Size((right - textEnd).coerceAtLeast(0f), h))
+            drawRect(ink.copy(alpha = 0.25f), Offset(left, top + h), Size(page.width, 1.dp.toPx()))
+            var k = -((zero - left) / quarter).toInt()
+            while (zero + k * quarter <= right) {
+                val x = zero + k * quarter
+                if (k % 4 == 0) {
+                    if (k != 0) {
+                        val label = measurer.measure(kotlin.math.abs(k / 4).toString(), style)
+                        drawText(label, topLeft = Offset(x - label.size.width / 2f, (size.height - label.size.height) / 2f))
+                    }
+                } else {
+                    val len = if (k % 2 == 0) 7.dp.toPx() else 4.dp.toPx()
+                    drawRect(ink.copy(alpha = 0.45f), Offset(x, (size.height - len) / 2f), Size(1.dp.toPx(), len))
+                }
+                k++
+            }
+            drawRect(Navy, Offset(zero - 1.dp.toPx(), top), Size(2.dp.toPx(), h))
+            drawRect(Navy, Offset(textEnd - 1.dp.toPx(), top), Size(2.dp.toPx(), h))
         }
     }
 }

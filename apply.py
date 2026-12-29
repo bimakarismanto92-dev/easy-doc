@@ -135,7 +135,7 @@ one(vm, '    fun newDocument(template: String) = withEngine { e ->', """    /** 
 
 ed = ui / 'editor/EditorScreen.kt'
 one(ed, '    val density = LocalDensity.current.density\n    val viewport',
-    f'    val density = LocalDensity.current.density\n    val tablet = {E}.isTablet()\n    var navOn by remember {{ mutableStateOf(true) }}\n    val viewport')
+    f'    val density = LocalDensity.current.density\n    val tablet = {E}.isTablet()\n    var navOn by remember {{ mutableStateOf(true) }}\n    val rulerContext = androidx.compose.ui.platform.LocalContext.current\n    val rulerPrefs = remember {{ rulerContext.getSharedPreferences("easydoc", android.content.Context.MODE_PRIVATE) }}\n    var rulerOn by remember {{ mutableStateOf(rulerPrefs.getBoolean("ruler", true)) }}\n    val viewport')
 one(ed, '            vm.editing -> vm.stopEditing()\n', '            vm.editing && !tablet -> vm.stopEditing()\n')
 one(ed, '    // the thread the Comments pane shows is marked on the pages\n', """    // tablet: langsung siap mengetik, halaman selebar layar
     LaunchedEffect(info.documentId, vm.editing) { if (tablet && !vm.editing) vm.easyEdit() }
@@ -151,11 +151,12 @@ one(ed, '    // the thread the Comments pane shows is marked on the pages\n', ""
 one(ed, 'val toolbarOn = vm.editing && ', 'val toolbarOn = !tablet && vm.editing && ')
 one(ed, '                if (!vm.editing && !vm.findSettingsOpen && !vm.commentsOpen) {\n',
     f'                if (tablet && !vm.findSettingsOpen && !vm.commentsOpen) {{\n'
-    f'                    {E}.EasyRibbon(vm, info, title, compact = landscape && imeBottom > 0, navOn = navOn, onNav = {{ navOn = !navOn }})\n'
+    f'                    {E}.EasyRibbon(vm, info, title, compact = landscape && imeBottom > 0, navOn = navOn, onNav = {{ navOn = !navOn }}, rulerOn = rulerOn, onRuler = {{ rulerOn = !rulerOn; rulerPrefs.edit().putBoolean("ruler", rulerOn).apply() }})\n'
     '                }\n'
     '                if (!tablet && !vm.editing && !vm.findSettingsOpen && !vm.commentsOpen) {\n')
 one(ed, 'AnimatedVisibility(visible = vm.editing && !vm.paletteOpen', 'AnimatedVisibility(visible = !tablet && vm.editing && !vm.paletteOpen')
 one(ed, '                Box(\n                    Modifier.weight(1f).fillMaxWidth().onSizeChanged {\n',
+    f'                if (tablet && rulerOn && !mobile && !commentScreen) {E}.EasyRuler(vm, viewport, startInset = if (navOn) 220.dp else 0.dp)\n'
     '                Row(Modifier.weight(1f).fillMaxWidth()) {\n'
     f'                if (tablet && navOn && !commentScreen) {E}.EasyHeadings(vm, info, onClose = {{ navOn = false }})\n'
     '                Box(\n                    Modifier.weight(1f).fillMaxHeight().onSizeChanged {\n')
@@ -176,7 +177,7 @@ one(ed, 'import androidx.compose.foundation.layout.fillMaxSize\n',
     'import androidx.compose.foundation.layout.fillMaxHeight\nimport androidx.compose.foundation.layout.fillMaxSize\n')
 
 # versi: ditulis ke GITHUB_ENV supaya file workflow tidak perlu diubah
-VERSI, KODE = '0.3.1-beta', '30101'
+VERSI, KODE = '0.3.2-beta', '30201'
 if os.environ.get('GITHUB_ENV'):
     with open(os.environ['GITHUB_ENV'], 'a') as f:
         f.write(f'VERSION={VERSI}\nVERSION_CODE={KODE}\n')
