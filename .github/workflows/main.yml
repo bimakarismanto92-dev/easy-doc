@@ -30,7 +30,7 @@ jobs:
           git log -1 --format='Sumber: %h %ci %s'
 
       - name: Ganti merek jadi Easy Doc
-        run: python3 rebrand/apply.py src
+        run: python3 apply.py src
 
       - uses: actions/setup-java@v4
         with:
