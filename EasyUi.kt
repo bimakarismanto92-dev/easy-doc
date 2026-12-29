@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -54,6 +55,8 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -182,6 +185,65 @@ private fun MenuTool(label: String, icon: ImageVector?, options: List<Pair<Strin
                 DropdownMenuItem(text = { Text(text, fontSize = 14.sp) }, onClick = { open = false; action() })
             }
         }
+    }
+}
+
+@Composable
+private fun TableTool(vm: AppViewModel) {
+    var menu by remember { mutableStateOf(false) }
+    var custom by remember { mutableStateOf(false) }
+    var rows by remember { mutableStateOf("3") }
+    var cols by remember { mutableStateOf("3") }
+    Box {
+        Tool("Tabel", LucideIcons.Table) { menu = true }
+        DropdownMenu(menu, onDismissRequest = { menu = false }, modifier = Modifier.background(WordColors.Surface)) {
+            for ((r, c) in listOf(2 to 2, 3 to 3, 3 to 4, 5 to 4, 8 to 5)) {
+                DropdownMenuItem(text = { Text("$r baris × $c kolom", fontSize = 14.sp) }, onClick = { menu = false; vm.insertTable(r, c) })
+            }
+            DropdownMenuItem(text = { Text("Atur sendiri…", fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }, onClick = { menu = false; custom = true })
+        }
+    }
+    if (custom) {
+        val r = rows.toIntOrNull()?.takeIf { it in 1..50 }
+        val c = cols.toIntOrNull()?.takeIf { it in 1..20 }
+        AlertDialog(
+            onDismissRequest = { custom = false },
+            title = { Text("Sisipkan Tabel", fontSize = 18.sp, fontWeight = FontWeight.SemiBold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    CountField("Baris (1–50)", rows, 50) { rows = it }
+                    CountField("Kolom (1–20)", cols, 20) { cols = it }
+                }
+            },
+            dismissButton = { TextButton(onClick = { custom = false }) { Text("Batal") } },
+            confirmButton = {
+                TextButton(enabled = r != null && c != null, onClick = {
+                    if (r != null && c != null) {
+                        custom = false
+                        vm.insertTable(r, c)
+                    }
+                }) { Text("Sisipkan") }
+            },
+        )
+    }
+}
+
+@Composable
+private fun CountField(label: String, value: String, max: Int, onChange: (String) -> Unit) {
+    val n = value.toIntOrNull() ?: 0
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, fontSize = 14.sp, modifier = Modifier.width(110.dp))
+        TextButton(onClick = { onChange((n - 1).coerceIn(1, max).toString()) }) { Text("−", fontSize = 22.sp) }
+        BasicTextField(
+            value = value,
+            onValueChange = { v -> onChange(v.filter { it.isDigit() }.take(2)) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            textStyle = TextStyle(color = WordColors.OnSurface, fontSize = 17.sp, textAlign = TextAlign.Center),
+            cursorBrush = SolidColor(WordColors.OnSurface),
+            modifier = Modifier.width(56.dp).border(1.dp, WordColors.OnSurface.copy(alpha = 0.25f), RoundedCornerShape(8.dp)).padding(vertical = 8.dp),
+        )
+        TextButton(onClick = { onChange((n + 1).coerceIn(1, max).toString()) }) { Text("+", fontSize = 22.sp) }
     }
 }
 
@@ -381,10 +443,11 @@ fun EasyRibbon(vm: AppViewModel, info: DocumentInfo, title: String, compact: Boo
                 Spacer(Modifier.width(6.dp))
                 Image(painterResource(R.drawable.ic_launcher_tile), contentDescription = null, modifier = Modifier.size(28.dp).clip(RoundedCornerShape(7.dp)))
                 Spacer(Modifier.width(10.dp))
-                Text(title, color = WordColors.OnSurface, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                Spacer(Modifier.width(8.dp))
-                Text(if (info.dirty) "· Belum disimpan" else "· Tersimpan", color = muted, fontSize = 12.sp, maxLines = 1)
-                Spacer(Modifier.weight(1f))
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    Text(title, color = WordColors.OnSurface, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (info.dirty) "· Belum disimpan" else "· Tersimpan", color = muted, fontSize = 12.sp, maxLines = 1)
+                }
                 ThemeButton(vm)
                 IconBtn(LucideIcons.Search, "Cari", onClick = vm::openFind)
                 IconBtn(LucideIcons.Save, "Simpan", onClick = vm::save)
@@ -424,7 +487,7 @@ fun EasyRibbon(vm: AppViewModel, info: DocumentInfo, title: String, compact: Boo
                 }
                 "Beranda" -> HomeTools(vm, info)
                 "Sisipkan" -> {
-                    MenuTool("Tabel", LucideIcons.Table, listOf(2 to 2, 3 to 3, 3 to 4, 5 to 4, 8 to 5).map { (r, c) -> "$r baris × $c kolom" to { vm.insertTable(r, c) } })
+                    TableTool(vm)
                     Tool("Gambar", LucideIcons.Image) { vm.pictureRequests.trySend("pick") }
                     Tool("Kamera", LucideIcons.Camera) { vm.pictureRequests.trySend("camera") }
                     Tool("Bentuk", LucideIcons.Shapes) { vm.easyPalette("Insert", "shapes") }
